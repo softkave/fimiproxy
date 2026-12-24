@@ -6,6 +6,7 @@ import {getDestination, getRoundRobinOrigin} from './routes.js';
 import {
   getHostFromRequest,
   getIncomingURL,
+  forwardedForHeaders,
   getNewForwardedHost,
 } from './utils.js';
 
@@ -104,6 +105,7 @@ export function proxyWsRequest(ws: WebSocket, req: IncomingMessage) {
       ...req.headers,
       host: overrideHost || req.headers.host,
       'x-forwarded-host': overrideHost || getNewForwardedHost(req),
+      ...forwardedForHeaders(req),
     },
   });
 
