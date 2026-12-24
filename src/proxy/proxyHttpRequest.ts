@@ -17,7 +17,7 @@ import {getActiveInstance} from './instance.js';
 import {errorToLogFields, logger} from './logger.js';
 import {handleDestinationNotFound} from './notFound.js';
 import {getRoundRobinOrigin} from './routes.js';
-import {getNewForwardedHost} from './utils.js';
+import {forwardedForHeaders, getNewForwardedHost} from './utils.js';
 import {getWorkingProxy} from './workingProxy.js';
 
 function safeWriteHead(
@@ -158,6 +158,7 @@ export function proxyHttpRequest(
       ...req.headers,
       host: overrideHost || req.headers.host,
       'x-forwarded-host': overrideHost || getNewForwardedHost(req),
+      ...forwardedForHeaders(req),
     },
   };
 
