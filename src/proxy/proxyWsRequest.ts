@@ -99,10 +99,15 @@ export function proxyWsRequest(ws: WebSocket, req: IncomingMessage) {
   const {pathname, search, hash} = incomingURL;
   const {originHost, originPort, originProtocol} = origin;
   const url = `${originProtocol}//${originHost}:${originPort}${pathname}${search}${hash}`;
-  const targetWs = new WebSocket(url, {
+  // The proxy has already selected a protocol for the client. Offer only
+  // that protocol upstream so ws can validate the origin's handshake.
+  const headers = {...req.headers};
+  delete headers['sec-websocket-protocol'];
+  const protocols = ws.protocol ? [ws.protocol] : [];
+  const targetWs = new WebSocket(url, protocols, {
     handshakeTimeout: config?.originTimeoutMs,
     headers: {
-      ...req.headers,
+      ...headers,
       host: overrideHost || req.headers.host,
       'x-forwarded-host': overrideHost || getNewForwardedHost(req),
       ...forwardedForHeaders(req),

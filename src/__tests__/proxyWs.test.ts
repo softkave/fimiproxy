@@ -35,6 +35,55 @@ afterEach(async () => {
 });
 
 describe('proxyWs', () => {
+  test('keeps the negotiated subprotocol on the origin connection', async () => {
+    const originPort = faker.internet.port();
+    const host = `localhost:${originPort}`;
+    const config = await generateTestFimiproxyConfig({
+      exposeHttpProxy: true,
+      exposeWsProxyForHttp: true,
+      routes: [
+        {
+          incomingHostAndPort: host,
+          origin: [
+            {originPort, originProtocol: 'ws:', originHost: 'localhost'},
+          ],
+        },
+      ],
+    });
+    expressArtifacts = await createExpressHttpServer({
+      protocol: 'http:',
+      httpPort: originPort,
+    });
+    const wss = new WebSocketServer({server: expressArtifacts.httpServer});
+    wss.on('connection', socket => {
+      socket.once('message', data => {
+        socket.send(`${socket.protocol}:${data.toString()}`);
+      });
+    });
+    await startFimiproxyUsingConfig(config, false);
+    const protocol = 'fimidx.realtime.v1';
+    const client = new WebSocket(
+      `ws://localhost:${config.httpPort}`,
+      protocol,
+      {
+        headers: {'x-forwarded-host': host},
+      },
+    );
+    try {
+      const response = await new Promise<string>((resolve, reject) => {
+        client.once('error', reject);
+        client.once('close', code => reject(new Error(`Early close: ${code}`)));
+        client.once('open', () => client.send('hello'));
+        client.once('message', data => resolve(data.toString()));
+      });
+      expect(client.protocol).toBe(protocol);
+      expect(response).toBe(`${protocol}:hello`);
+    } finally {
+      client.terminate();
+      wss.close();
+    }
+  });
+
   test.each(['ws:', 'wss:'] as FimiporxyWsProtocol[])(
     'proxy, %s, fails if host not recognized',
     async protocol => {
